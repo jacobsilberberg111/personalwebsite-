@@ -69,18 +69,18 @@ export function createSunk(pics: Pic[], shared: Uniforms, bin: Bin) {
   });
   return {
     meshes,
+    textures,
     /** For whatever the picture was in front of: its box, and how far down it is. */
     uSink,
     uCover: { value: boxes[0] ?? new THREE.Vector4() },
-    /** Pictures that move by themselves have moved on since they were copied. */
-    again() {
+    /** Pictures that move by themselves have moved on since they were copied. Straight from one GPU canvas to the other, so nothing waits. */
+    again(renderer: THREE.WebGLRenderer) {
       pics.forEach(({ el, canvas }, i) => {
-        const x = el instanceof HTMLCanvasElement && canvas.getContext("2d");
-        if (!x) return;
+        if (!(el instanceof HTMLCanvasElement) || el.width !== canvas.width || el.height !== canvas.height) return;
         el.dispatchEvent(new Event(SNAPSHOT));
-        x.clearRect(0, 0, canvas.width, canvas.height);
-        x.drawImage(el, 0, 0, canvas.width, canvas.height);
+        textures[i].image = el;
         textures[i].needsUpdate = true;
+        renderer.initTexture(textures[i]);
       });
     },
     /** 0 at the surface, 1 gone. `shift` moves it to another copy of the page. */

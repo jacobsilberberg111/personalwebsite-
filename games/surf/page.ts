@@ -56,7 +56,7 @@ export interface Page {
   scale: number;
 }
 
-const PAD = 6;
+export const PAD = 6;
 /** Bigger pictures than this are not things that float. They are left under the water. */
 const MAX_PIC = 130;
 
@@ -79,18 +79,30 @@ function invert(src: HTMLCanvasElement) {
   return c;
 }
 
-/** Top and thickness of the underline, down from the top of the box. */
-function lineUnder(g: Glyph) {
-  const cs = getComputedStyle(g.el);
-  if (!g.underline || seeThrough(cs.textDecorationColor)) return null;
-  return { y: g.baseline - g.y + (parseFloat(cs.textUnderlineOffset) || g.size * 0.1), t: parseFloat(cs.textDecorationThickness) || 1 };
+/** Is this one of the letters of the word that was clicked? `clicked` is in viewport px. */
+export function inWord(g: Glyph, clicked: Box) {
+  if (g.role !== "word") return false;
+  const r = g.el.getBoundingClientRect();
+  const x = clicked.x + clicked.w / 2;
+  const y = clicked.y + clicked.h / 2;
+  return x >= r.left && x <= r.right && Math.abs(r.top + r.height / 2 - y) < r.height;
 }
 
-function underline(ctx: CanvasRenderingContext2D, g: Glyph) {
-  const line = lineUnder(g);
+const offset = (g: Glyph) => parseFloat(getComputedStyle(g.el).textUnderlineOffset) || g.size * 0.1;
+
+/** Top and thickness of the underline, down from the top of the box. */
+function lineUnder(g: Glyph, down = offset(g)) {
+  const cs = getComputedStyle(g.el);
+  if (!g.underline || seeThrough(cs.textDecorationColor)) return null;
+  return { y: g.baseline - g.y + down, t: parseFloat(cs.textDecorationThickness) || 1 };
+}
+
+/** Draws a glyph's underline with its box at 0, 0. Do this before the glyph. */
+export function underline(ctx: CanvasRenderingContext2D, g: Glyph, color = "#fff", down?: number) {
+  const line = lineUnder(g, down);
   if (!line) return;
   const { y, t } = line;
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = color;
   ctx.fillRect(0, y, g.w, t);
   // The browser breaks the line round descenders.
   ctx.save();
@@ -110,15 +122,34 @@ interface Cell {
   draw(ctx: CanvasRenderingContext2D): void;
 }
 
-/** Lifts everything off the page and packs it into one texture. `clicked` is in viewport px. */
-export function readPage(scale: number, maxTexture: number, clicked: { x: number; y: number; w: number; h: number }): Page {
-  const matter = capturePage("word");
-  const letters = capturePage("char").glyphs.filter((g) => g.role === "name" || g.role === "word");
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The page sorted into things that float, before they are drawn. */
+export interface Loose extends Omit<Page, "atlas" | "pad" | "scale" | "bodies"> {
+  cells: Cell[];
+}
+
+/** The page letter by letter, for the big type. The pictures come with `readWords`. */
+export const readLetters = () => capturePage("char", { pics: false });
+/** The page word by word, and its pictures. */
+export const readWords = () => capturePage("word");
+
+/** All of it at once, for when there is nothing to keep moving meanwhile. */
+export const readPage = (scale: number, maxTexture: number, clicked: Box) => pack(sort(readWords(), readLetters(), clicked), scale, maxTexture);
+
+/** Lifts everything off the page. `clicked` is in viewport px. */
+export function sort(matter: Matter, chars: Matter, clicked: Box): Loose {
+  const letters = chars.glyphs.filter((g) => g.role === "name" || g.role === "word");
+  // The word being pointed at pulls its line up. At rest it hangs where the other two have it.
+  const rest = Math.max(0, ...letters.filter((g) => g.role === "word").map(offset));
   const words = matter.glyphs.filter((g) => g.role !== "name" && g.role !== "word");
   const left = matter.rules[0]?.x ?? 20;
   const right = left + (matter.rules[0]?.w ?? matter.width - 40);
-  const cx = clicked.x + clicked.w / 2;
-  const cy = clicked.y + clicked.h / 2 + matter.scrollY;
 
   const probe = document.createElement("canvas").getContext("2d")!;
   const cells: Cell[] = [];
@@ -131,7 +162,7 @@ export function readPage(scale: number, maxTexture: number, clicked: { x: number
     const bottom = g.baseline + m.actualBoundingBoxDescent;
     const hx = g.x + g.w / 2;
     const hy = g.y + g.h / 2;
-    const line = lineUnder(g);
+    const line = lineUnder(g, g.role === "word" ? rest : undefined);
     return {
       hx,
       hy,
@@ -208,9 +239,8 @@ export function readPage(scale: number, maxTexture: number, clicked: { x: number
       body.x1 = word[word.length - 1].x + word[word.length - 1].w;
       body.ax = x0 + t * reach;
       body.ay = body.hy + ((i % 2 ? 0.15 : -0.13) + spread * 0.34) * g.size;
-      const r = g.el.getBoundingClientRect();
-      if (g.role === "word" && cx >= r.left && cx <= r.right && Math.abs(r.top + r.height / 2 + matter.scrollY - cy) < r.height) body.source = 1;
-      cells.push({ body, draw: (ctx) => { underline(ctx, g); drawGlyph(ctx, g, 0, 0, "#fff"); } });
+      if (inWord(g, clicked)) body.source = 1;
+      cells.push({ body, draw: (ctx) => { underline(ctx, g, "#fff", g.role === "word" ? rest : undefined); drawGlyph(ctx, g, 0, 0, "#fff"); } });
     });
   }
 
@@ -223,11 +253,11 @@ export function readPage(scale: number, maxTexture: number, clicked: { x: number
     if (x1 - x0 > 110) ledges.push({ id, x0, x1, y: row[0].baseline - row[0].size * 0.72 });
   }
 
-  const { canvas: atlas, scale: packed } = pack(cells, scale, maxTexture);
-  return { matter, bodies: cells.map((c) => c.body), ledges, rules: matter.rules, left, right, height: matter.height, atlas, pad: PAD, scale: packed };
+  return { matter, cells, ledges, rules: matter.rules, left, right, height: matter.height };
 }
 
-function pack(cells: Cell[], wanted: number, maxTexture: number) {
+/** Draws it all into one texture, as sharp as will fit. */
+export function pack({ cells, ...rest }: Loose, wanted: number, maxTexture: number): Page {
   const width = Math.min(2048, maxTexture);
   const order = [...cells].sort((a, b) => b.body.h - a.body.h);
   const spots = new Map<Cell, [number, number]>();
@@ -262,7 +292,7 @@ function pack(cells: Cell[], wanted: number, maxTexture: number) {
     const { w, h } = c.body;
     c.body.cell = [x / width, y / height, ((w + PAD * 2) * scale) / width, ((h + PAD * 2) * scale) / height];
   }
-  return { canvas, scale };
+  return { ...rest, bodies: cells.map((c) => c.body), atlas: canvas, pad: PAD, scale };
 }
 
 export function atlasTexture(canvas: HTMLCanvasElement) {

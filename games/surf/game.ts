@@ -1,14 +1,15 @@
 import * as THREE from "three";
-import type { ExtraProps } from "@/lib/extras";
 import type { Rule } from "@/lib/matter/matter";
 import { Drift, type Floater } from "./drift";
 import { createInput } from "./input";
 import { createInstinct } from "./instinct";
-import { readPage, type Page } from "./page";
+import type { Engine } from "./engine";
+import { readPage, type Box, type Page } from "./page";
+import { FULL, POUR } from "./pour";
 import { Ride, type Course } from "./ride";
 import { createSea } from "./sea";
 import { createSound, type Mix } from "./sound";
-import { bakeTile, Bin, createUniforms } from "./stage";
+import { Bin, breathe, createUniforms, settled, sharpest, wordScale } from "./stage";
 import { createSunk } from "./sunk";
 import { createSurfer } from "./surfer";
 import { createWash } from "./wash";
@@ -23,31 +24,23 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const near = (dt: number, rate: number) => 1 - Math.exp(-rate * dt);
 
-interface Options {
+/** Where the game sits on the page, and who to tell when it is over. */
+export interface Seat {
   layer: HTMLElement;
   metres: HTMLElement;
   hint: HTMLElement;
-  origin: ExtraProps["origin"];
-  reducedMotion: boolean;
   onExited(): void;
 }
 
-export function createGame({ layer, metres, hint, origin, reducedMotion, onExited }: Options) {
+/** Sets the game up behind the scenes, a step at a time. Nothing shows until `start`. */
+export async function createGame({ layer, metres, hint, onExited }: Seat, engine: Engine, first: Page, origin: Box, reducedMotion: boolean) {
   const coarse = matchMedia("(pointer: coarse)").matches;
-  /** Most device px per CSS px worth paying for: 2, or whatever fits the budget for this kind of machine. */
-  const sharpest = () =>
-    Math.min(2, window.devicePixelRatio || 1, Math.sqrt((coarse ? 1.3e6 : 2.5e6) / Math.max(1, layer.clientWidth * layer.clientHeight)));
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: sharpest() < 1.6, powerPreference: "high-performance" });
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-  renderer.setClearColor(0, 0);
+  const { renderer } = engine;
   const canvas = renderer.domElement;
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
-  layer.prepend(canvas);
 
   const bin = new Bin();
   const shared = createUniforms();
-  shared.uTile.value = bakeTile(renderer, bin);
+  shared.uTile.value = engine.tile;
   const camera = new THREE.PerspectiveCamera(FOV, 1, 40, 9000);
   camera.matrixAutoUpdate = false;
   const scene = new THREE.Scene();
@@ -57,6 +50,7 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
   const wash = createWash(shared, bin);
   const surfer = createSurfer(shared, bin);
   scene.add(...sea.water, sea.curtain, sea.puffs, wash.trail, wash.slaps, wash.drops, ...surfer.meshes);
+  await breathe();
 
   const wave: Wave = { y: -1e5, v: 0, h: 0, peak: 0, span: 600, lip: 2.35, barrel: 0, riderX: 0, mouth: 90, time: 0 };
   const instinct = createInstinct();
@@ -65,6 +59,7 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
   input.onGesture(sound.wake);
   // The click that opened this counts as a gesture, if there was one.
   if (navigator.userActivation?.hasBeenActive) sound.wake();
+  await breathe();
 
   // --- What is on the page, and how big everything is next to it.
 
@@ -73,7 +68,7 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
   let dpr = 1;
   /** Share of the sharpest this machine has turned out to manage. */
   let share = 1;
-  let page!: Page;
+  let page = first;
   let drift!: Drift;
   let words!: ReturnType<typeof createWords>;
   let sunk!: ReturnType<typeof createSunk>;
@@ -87,7 +82,7 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
   const size = () => {
     W = layer.clientWidth;
     H = layer.clientHeight;
-    const top = sharpest();
+    const top = sharpest(W, H);
     dpr = Math.max(Math.min(1, top), top * share);
     renderer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
@@ -96,12 +91,11 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
     surfer.outline(W, H, dpr);
   };
 
-  const load = () => {
+  const load = (next: Page) => {
+    page = next;
     pageBin.empty();
     pageBin = new Bin();
     if (words) scene.remove(words.words, words.rules, ...sunk.meshes);
-    const caps = renderer.capabilities;
-    page = readPage(Math.min(3, dpr * (W < 700 ? 1.3 : 1.9)), Math.min(4096, caps.maxTextureSize), origin);
     const column = page.right - page.left;
     // Close enough that the words fill the width, not so close that you cannot see what is coming.
     zoom = clamp(W / (column + (W - column > 300 ? Math.min(420, W * 0.28) : 20)), 0.7, 2.6);
@@ -259,7 +253,7 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
   const flood = (r: Ride) => {
     const cx = origin.x + origin.w / 2;
     const cy = origin.y + origin.h / 2;
-    words.fill.value = clamp(clock / 0.24, 0, 1) * 1.06;
+    words.fill.value = clamp(clock / POUR, 0, 1) * FULL;
     const t = Math.max(0, clock - 0.2);
     radius = t > 0 ? 6 + 210 * t + 1300 * t * t : -1e3;
     shared.uMask.value.x = radius;
@@ -444,7 +438,7 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
     // A phone that cannot keep up gets fewer pixels, not fewer frames.
     // Capped, so one hiccup or a hidden tab does not count as slow.
     lag += (Math.min(gone, 0.1) - lag) * 0.04;
-    if (lag > 0.022 && dpr > Math.min(1, sharpest()) && cuts < 9 && clock - eased > 1.5) {
+    if (lag > 0.022 && dpr > Math.min(1, sharpest(W, H)) && cuts < 9 && clock - eased > 1.5) {
       eased = clock;
       if (!cuts) slow = lag;
       // Stuck at 30 after two cuts means the screen is capped, as in low power mode. Give the pixels back.
@@ -555,7 +549,7 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
       const depth = ride!.y / page.height;
       const across = (ride!.x - page.left) / (page.right - page.left);
       page.matter.show();
-      load();
+      load(readPage(wordScale(dpr, W), Math.min(4096, renderer.capabilities.maxTextureSize), origin));
       if (flooded) page.matter.hide();
       const shift = depth * page.height - ride!.y;
       ride!.x = page.left + across * (page.right - page.left);
@@ -577,7 +571,13 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
   // --- Go.
 
   size();
-  load();
+  await breathe();
+  load(first);
+  await breathe();
+  renderer.initTexture(words.texture);
+  await breathe();
+  for (const t of sunk.textures) renderer.initTexture(t);
+  await breathe();
   ride = new Ride(course, ears);
   ride.x = origin.x + origin.w / 2;
   ride.y = page.matter.scrollY + origin.y + origin.h / 2;
@@ -600,10 +600,26 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
     surfer.snap(ride, input.steer, wave.time);
   }
   canvas.addEventListener("webglcontextlost", finish);
-  sizes.observe(layer);
-  raf = requestAnimationFrame(tick);
+  // One frame nobody sees, so the first one they do see is quick. The surfer counts too, though he is not up yet.
+  surfer.rise(1e-6);
+  advance(0);
+  await settled(renderer);
+  let started = false;
 
   return {
+    get started() {
+      return started;
+    },
+    /** Carries straight on from the word filling: how full it is, and where its ripples have got to. */
+    start(fill: number, time: number, now: number) {
+      started = true;
+      clock = (fill / FULL) * POUR;
+      wave.time = time;
+      last = now - 1000 / 60;
+      layer.prepend(canvas);
+      sizes.observe(layer);
+      tick(now);
+    },
     exit() {
       if (leaving) return;
       leaving = 1e-6;
@@ -620,7 +636,7 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
         return;
       }
       phase = "drain";
-      sunk.again();
+      sunk.again(renderer);
       homeLap = Math.round((cam.y - page.matter.scrollY - H / 2) / page.height);
       rel = wave.y - cam.y;
       relV = 500;
@@ -639,9 +655,9 @@ export function createGame({ layer, metres, hint, origin, reducedMotion, onExite
       bin.empty();
       root.style.backgroundColor = "";
       if (theme) theme.content = paper;
-      renderer.dispose();
-      renderer.forceContextLoss();
       canvas.remove();
+      canvas.style.opacity = "";
+      renderer.setSize(1, 1, false);
     },
   };
 }

@@ -211,7 +211,10 @@ const RULE_COLS = 90;
 
 type Under = Pick<ReturnType<typeof createSunk>, "uSink" | "uCover">;
 
-export function createWords(page: Page, floaters: Floater[], shared: Uniforms, { uSink, uCover }: Under, bin: Bin) {
+/** What of the page it takes to draw its words. */
+type Sheet = Pick<Page, "atlas" | "pad" | "scale" | "height" | "rules">;
+
+export function createWords(page: Sheet, floaters: Floater[], shared: Uniforms, { uSink, uCover }: Under, bin: Bin) {
   const n = floaters.length;
   const texture = bin.keep(atlasTexture(page.atlas));
   const uFill = { value: 0 };
@@ -221,7 +224,7 @@ export function createWords(page: Page, floaters: Floater[], shared: Uniforms, {
   geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
   const attr = (name: string, size: number, live = true) => {
-    const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size);
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * size), size);
     if (live) a.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute(name, a);
     return a;
@@ -287,6 +290,7 @@ export function createWords(page: Page, floaters: Floater[], shared: Uniforms, {
     words,
     rules,
     fill: uFill,
+    texture,
     pluck(i: number, x: number, amount: number) {
       iPluck.setXYZ(i, x, amount, 0);
     },

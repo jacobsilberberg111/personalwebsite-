@@ -2,35 +2,27 @@
 
 import { useEffect, useRef } from "react";
 import type { ExtraProps } from "@/lib/extras";
-import { createGame } from "./game";
+import { open } from "./open";
+
+export { warm } from "./open";
 
 /** The page floods, and you ride a wave down it, over its own words. */
 export default function Surf({ exiting, onExited, reducedMotion, origin }: ExtraProps) {
   const layer = useRef<HTMLDivElement>(null);
   const metres = useRef<HTMLParagraphElement>(null);
   const hint = useRef<HTMLParagraphElement>(null);
-  const game = useRef<ReturnType<typeof createGame> | null>(null);
+  const game = useRef<ReturnType<typeof open> | null>(null);
   const exited = useRef(onExited);
   useEffect(() => {
     exited.current = onExited;
   }, [onExited]);
 
   useEffect(() => {
-    try {
-      game.current = createGame({
-        layer: layer.current!,
-        metres: metres.current!,
-        hint: hint.current!,
-        origin,
-        reducedMotion,
-        onExited: () => exited.current(),
-      });
-    } catch {
-      // No WebGL, no waves. Hand the page straight back.
-      exited.current();
-    }
+    const seat = { layer: layer.current!, metres: metres.current!, hint: hint.current!, onExited: () => exited.current() };
+    const mine = open(seat, origin, reducedMotion);
+    game.current = mine;
     return () => {
-      game.current?.dispose();
+      mine.leave();
       game.current = null;
     };
   }, [origin, reducedMotion]);
