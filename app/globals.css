@@ -74,6 +74,12 @@ html[data-intro] #intro {
 html[data-intro] {
   overflow: hidden;
 }
+/* You can switch motion on before you press the board. */
+html[data-intro] [data-motion-bar] {
+  position: relative;
+  z-index: 45;
+  background: #fff;
+}
 html[data-intro] [data-logo] img {
   visibility: hidden;
 }

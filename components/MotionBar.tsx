@@ -13,8 +13,8 @@ export function MotionBar() {
 
   const flick = () => {
     force(!on);
-    // Answer with the thing they have been missing.
-    if (!on) document.querySelector<HTMLElement>("[data-logo]")?.click();
+    // Answer with the thing they have been missing. Before the page is open, the big board answers instead.
+    if (!on && !document.documentElement.dataset.intro) document.querySelector<HTMLElement>("[data-logo]")?.click();
   };
 
   return (

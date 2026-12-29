@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. The intro plays once per browser session. To see it again, clear session storage or open a private window.
+Then open http://localhost:3000. It opens on a skateboard, and pressing it opens the page. That happens once per tab, so open a new tab to see it again.
 
 `npm run build` makes the production version. It is fully static.
 

@@ -16,12 +16,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 /**
- * Runs before first paint. The intro plays once per session, and never for
- * people who asked for less motion (unless they switched it on for this tab) or
- * who followed a link to a section or game.
- * If the script that runs it never arrives, the page uncovers itself.
+ * Runs before first paint. The board covers the page once per session, unless
+ * you followed a link to a section or game. If the script that runs it never
+ * arrives, the page uncovers itself.
  */
-const introGate = `try{var h=document.documentElement,m=sessionStorage.getItem("motion")=="on";if(m)h.dataset.motion="on";if(!sessionStorage.getItem("intro")&&!location.hash&&(m||!matchMedia("(prefers-reduced-motion: reduce)").matches)){h.dataset.intro="play";setTimeout(function(){if(h.dataset.intro=="play")delete h.dataset.intro},7000)}}catch(e){}`;
+const introGate = `try{var h=document.documentElement;if(sessionStorage.getItem("motion")=="on")h.dataset.motion="on";if(!sessionStorage.getItem("intro")&&!location.hash){h.dataset.intro="play";setTimeout(function(){if(h.dataset.intro=="play")delete h.dataset.intro},7000)}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
