@@ -1,0 +1,149 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { createPortal } from "react-dom";
+import { EXTRAS, isExtra, type ExtraName, type ExtraProps } from "@/lib/extras";
+
+const load = {
+  drums: () => import("@/games/drums"),
+  surf: () => import("@/games/surf"),
+  skate: () => import("@/games/skate"),
+};
+
+const games: Record<ExtraName, ComponentType<ExtraProps>> = {
+  drums: dynamic(load.drums, { ssr: false }),
+  surf: dynamic(load.surf, { ssr: false }),
+  skate: dynamic(load.skate, { ssr: false }),
+};
+
+interface Open {
+  name: ExtraName;
+  origin: ExtraProps["origin"];
+  reducedMotion: boolean;
+}
+
+/** The three words, and the stage they open. */
+export function Extras() {
+  const [open, setOpen] = useState<Open | null>(null);
+  const [exiting, setExiting] = useState(false);
+  const words = useRef<Partial<Record<ExtraName, HTMLButtonElement | null>>>({});
+  const stage = useRef<HTMLDivElement>(null);
+
+  const start = useCallback((name: ExtraName) => {
+    const r = words.current[name]?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 2, 0, 0);
+    setExiting(false);
+    setOpen({
+      name,
+      origin: { x: r.x, y: r.y, w: r.width, h: r.height },
+      reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
+  }, []);
+
+  const finish = useCallback(() => {
+    const html = document.documentElement;
+    html.removeAttribute("data-matter");
+    html.removeAttribute("data-extra");
+    setOpen((o) => {
+      if (o) requestAnimationFrame(() => words.current[o.name]?.focus({ preventScroll: true }));
+      return null;
+    });
+    if (isExtra(location.hash.slice(1))) history.replaceState(null, "", location.pathname);
+  }, []);
+
+  // Links like /#surf open straight into the extra.
+  useEffect(() => {
+    const name = location.hash.slice(1);
+    if (!isExtra(name)) return;
+    words.current[name]?.scrollIntoView({ block: "center", behavior: "instant" });
+    const id = setTimeout(() => start(name), 60);
+    return () => clearTimeout(id);
+  }, [start]);
+
+  // Fetch the code once the words are near the screen, so a click is instant.
+  useEffect(() => {
+    const el = words.current.drums;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        const go = () => EXTRAS.forEach((n) => void load[n]());
+        if ("requestIdleCallback" in window) requestIdleCallback(go);
+        else setTimeout(go, 200);
+      },
+      { rootMargin: "400px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const page = document.querySelector<HTMLElement>("[data-page]");
+    document.documentElement.dataset.extra = open.name;
+    if (page) page.inert = true;
+    stage.current?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setExiting(true);
+      }
+    };
+    addEventListener("keydown", key);
+    return () => {
+      removeEventListener("keydown", key);
+      if (page) page.inert = false;
+    };
+  }, [open]);
+
+  // If a game never says it is done, give the page back anyway.
+  useEffect(() => {
+    if (!exiting) return;
+    const id = setTimeout(finish, 4000);
+    return () => clearTimeout(id);
+  }, [exiting, finish]);
+
+  const Game = open && games[open.name];
+  return (
+    <>
+      <div className="mt-6 flex flex-wrap gap-x-8 gap-y-2">
+        {EXTRAS.map((n) => (
+          <button
+            key={n}
+            ref={(el) => void (words.current[n] = el)}
+            type="button"
+            onClick={() => start(n)}
+            data-role="word"
+            className="cursor-pointer text-[40px] leading-[1.15] font-medium tracking-[-0.035em] underline decoration-1 underline-offset-[7px] transition-[text-underline-offset] duration-200 hover:underline-offset-[3px] sm:text-[52px]"
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      {open &&
+        Game &&
+        createPortal(
+          <div
+            ref={stage}
+            role="dialog"
+            aria-modal="true"
+            aria-label={open.name}
+            tabIndex={-1}
+            data-stage
+            className="fixed inset-0 z-50 touch-none overscroll-contain outline-none select-none"
+          >
+            <Game exiting={exiting} onExited={finish} reducedMotion={open.reducedMotion} origin={open.origin} />
+            <button
+              type="button"
+              onClick={() => setExiting(true)}
+              className="absolute top-[max(16px,env(safe-area-inset-top))] right-5 z-10 cursor-pointer bg-white px-3 py-2 font-mono text-[12px] text-black outline-offset-2 sm:right-8"
+            >
+              close <span className="text-dim">esc</span>
+            </button>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
