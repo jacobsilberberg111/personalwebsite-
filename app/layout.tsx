@@ -17,16 +17,20 @@ export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width"
 
 /**
  * Runs before first paint. The intro plays once per session, and never for
- * people who asked for less motion or who followed a link to a section or game.
+ * people who asked for less motion (unless they switched it on for this tab) or
+ * who followed a link to a section or game.
  * If the script that runs it never arrives, the page uncovers itself.
  */
-const introGate = `try{var h=document.documentElement;if(!sessionStorage.getItem("intro")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches){h.dataset.intro="play";setTimeout(function(){if(h.dataset.intro=="play")delete h.dataset.intro},7000)}}catch(e){}`;
+const introGate = `try{var h=document.documentElement,m=sessionStorage.getItem("motion")=="on";if(m)h.dataset.motion="on";if(!sessionStorage.getItem("intro")&&!location.hash&&(m||!matchMedia("(prefers-reduced-motion: reduce)").matches)){h.dataset.intro="play";setTimeout(function(){if(h.dataset.intro=="play")delete h.dataset.intro},7000)}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-AU" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: introGate }} />
+        <noscript>
+          <style>{"[data-motion-bar]{display:none!important}"}</style>
+        </noscript>
       </head>
       <body>{children}</body>
     </html>

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PerspectiveCamera } from "three";
 import { clamp, damp } from "@/lib/board/track";
 import { SNAPSHOT } from "@/lib/matter/matter";
+import { calm, onMotion } from "@/lib/motion";
 import { LINE_END, settle } from "@/lib/park/line";
 import { createStage, type View } from "@/lib/park/stage";
 
@@ -41,8 +42,8 @@ function Line({ view, onDrawn }: Props) {
   }, [gl, camera, stage]);
 
   useEffect(() => {
-    s.current.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const wake = () => {
+      s.current.reduced = calm();
       s.current.moved = performance.now();
       invalidate();
     };
@@ -53,11 +54,13 @@ function Line({ view, onDrawn }: Props) {
     el.addEventListener(SNAPSHOT, snap);
     addEventListener("scroll", wake, { passive: true });
     addEventListener("resize", wake);
+    const off = onMotion(wake);
     wake();
     return () => {
       el.removeEventListener(SNAPSHOT, snap);
       removeEventListener("scroll", wake);
       removeEventListener("resize", wake);
+      off();
     };
   }, [gl, scene, camera, invalidate]);
 

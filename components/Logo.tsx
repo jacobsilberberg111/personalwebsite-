@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { calm } from "@/lib/motion";
 
 export function Logo() {
   const [away, setAway] = useState(false);
@@ -11,7 +12,7 @@ export function Logo() {
     setBusy(true);
     try {
       const { replay } = await import("./intro/replay");
-      await replay(() => setAway(true), matchMedia("(prefers-reduced-motion: reduce)").matches);
+      await replay(() => setAway(true), calm());
     } finally {
       setAway(false);
       setBusy(false);

@@ -3,6 +3,7 @@
 import { Component, useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EXTRAS, isExtra, type ExtraName, type ExtraProps } from "@/lib/extras";
+import { calm } from "@/lib/motion";
 
 /** What a game module offers: the game, and optionally a way to get ready before it is opened. */
 interface GameModule {
@@ -63,7 +64,7 @@ export function Extras() {
       name,
       byHand,
       origin: { x: r.x, y: r.y, w: r.width, h: r.height },
-      reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      reducedMotion: calm(),
     });
   }, []);
 

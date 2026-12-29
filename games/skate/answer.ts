@@ -1,3 +1,5 @@
+import { calm as still } from "@/lib/motion";
+
 /** The clicked word answers at once: its line drops, ready to become a rail. */
 let now: Animation | null = null;
 
@@ -6,7 +8,7 @@ const isSkate = (e: Element | null | undefined) => e?.textContent?.trim() === "s
 function nod(word: Element) {
   // A double click asks twice.
   if (now && now.playState !== "idle") return;
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const calm = still();
   now = word.animate([{ textUnderlineOffset: getComputedStyle(word).textUnderlineOffset }, { textUnderlineOffset: "12px" }], {
     duration: calm ? 0 : 170, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)", fill: "forwards",
   });

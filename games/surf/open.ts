@@ -1,4 +1,5 @@
 import { unlock } from "@/lib/audio";
+import { calm } from "@/lib/motion";
 import { alone, getEngine } from "./engine";
 import { createGame, type Seat } from "./game";
 import { inWord, pack, readLetters, readPage, readWords, sort, type Box } from "./page";
@@ -144,7 +145,7 @@ function begin(clicked: Box, calm: boolean) {
 function clicked(e: MouseEvent) {
   const word = e.target instanceof Element ? e.target.closest('[data-role="word"]') : null;
   if (current || word?.textContent?.trim() !== "surf") return;
-  const mine = begin(boxOf(word), matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const mine = begin(boxOf(word), calm());
   current = mine;
   // The game never came, so neither does the water.
   setTimeout(() => mine.empty && mine.kill(), 4000);

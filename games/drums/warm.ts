@@ -1,3 +1,4 @@
+import { calm } from "@/lib/motion";
 import { Rig } from "./rig";
 import type { Sound } from "./sound";
 
@@ -83,7 +84,7 @@ export function strikeWord(sound?: Sound) {
   struck = now;
   sound?.wake();
   sound?.hit({ piece: "low", power: 0.5, u: 0, w: 0, edge: 0, live: true });
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (calm()) return;
   hop = findWord()?.animate(
     [
       { transform: "none", easing: "cubic-bezier(.2,.8,.4,1)" },

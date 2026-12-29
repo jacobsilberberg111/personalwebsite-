@@ -78,13 +78,31 @@ html[data-intro] [data-logo] img {
   visibility: hidden;
 }
 
+/* The bar that offers motion is only for people whose device turned it off. */
+[data-motion-bar] {
+  display: none;
+}
+[data-motion="on"] [data-track] {
+  background: #000;
+}
+[data-motion="on"] [data-knob] {
+  translate: 18px 0;
+  background: #fff;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  html {
+  :root {
+    --bar: 45px;
+  }
+  [data-motion-bar] {
+    display: block;
+  }
+  html:not([data-motion="on"]) {
     scroll-behavior: auto;
   }
-  *,
-  *::before,
-  *::after {
+  html:not([data-motion="on"]) *,
+  html:not([data-motion="on"]) *::before,
+  html:not([data-motion="on"]) *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
