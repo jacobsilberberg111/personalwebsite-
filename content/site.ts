@@ -31,27 +31,27 @@ const gh = (path: string) => `https://github.com/${path}`;
 export const projects: Project[] = [
   {
     name: "Margin",
-    line: "ipad notes where claude tutors you on the page",
+    line: "an ai tutor inside an ipad notes app. it writes on the page with you, marks your working and tracks your weak spots",
     href: gh("jacobsilberberg111/math-app"),
   },
   {
     name: "MiniLink",
-    line: "run a mac mini with no screen from windows",
+    line: "control a mac with no screen from any windows pc. 60fps video, over its own end-to-end encrypted link",
     href: gh("jacobsilberberg111/minilink"),
   },
   {
     name: "Slate",
-    line: "self-hosted notes with an agent that asks first",
+    line: "a self-hosted workspace with an ai agent that can browse the web, take calls and run your pc. it asks before it acts",
     href: gh("jacobsilberberg111/slate-app"),
   },
   {
     name: "Prism",
-    line: "ai bots that build a roblox game with you",
+    line: "a team of ai agents that builds roblox games with you. you brief the lead agent and it hands out the work",
     href: gh("jacobsilberberg111/prism-downloads"),
   },
   {
     name: "Electrode",
-    line: "roblox coding agent i sold at 12. 100+ users",
+    line: "an ai tool that writes roblox code for kids who can't. i built and released it solo at 12: 100+ users, $1,000+ in revenue",
     href: null,
   },
 ];
