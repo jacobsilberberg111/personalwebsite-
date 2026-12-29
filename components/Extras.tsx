@@ -133,7 +133,7 @@ export function Extras() {
   const Game = open && games[open.name];
   return (
     <>
-      <div className="mt-6 flex flex-wrap gap-x-8 gap-y-2">
+      <div className="mt-6 flex flex-wrap gap-x-[min(32px,6vw)] gap-y-2">
         {EXTRAS.map((n) => (
           <button
             key={n}
@@ -141,7 +141,7 @@ export function Extras() {
             type="button"
             onClick={(e) => start(n, e.detail > 0)}
             data-role="word"
-            className="cursor-pointer text-[40px] leading-[1.15] font-medium tracking-[-0.035em] underline decoration-1 underline-offset-[7px] transition-[text-underline-offset] duration-200 hover:underline-offset-[3px] sm:text-[52px]"
+            className="cursor-pointer text-[min(40px,10.6vw)] leading-[1.15] font-medium tracking-[-0.035em] underline decoration-1 underline-offset-[7px] transition-[text-underline-offset] duration-200 hover:underline-offset-[3px] sm:text-[52px]"
           >
             {n}
           </button>
