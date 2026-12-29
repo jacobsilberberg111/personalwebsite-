@@ -69,7 +69,8 @@ export interface Matter {
   show(): void;
 }
 
-export function capturePage(kind: "word" | "char" = "word"): Matter {
+/** Pass `pics: false` for the text alone. Copying the live park waits for the GPU, so do it once, before queueing other GPU work. */
+export function capturePage(kind: "word" | "char" = "word", { pics: withPics = true } = {}): Matter {
   const root = document.querySelector<HTMLElement>("[data-page]");
   const html = document.documentElement;
   const sy = window.scrollY;
@@ -141,7 +142,7 @@ export function capturePage(kind: "word" | "char" = "word"): Matter {
     }
   }
 
-  if (root) {
+  if (root && withPics) {
     for (const el of root.querySelectorAll("[data-pic]")) {
       const r = el.getBoundingClientRect();
       if (!r.width || getComputedStyle(el).visibility === "hidden") continue;

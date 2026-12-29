@@ -5,7 +5,13 @@ import { Component, useCallback, useEffect, useRef, useState, type ComponentType
 import { createPortal } from "react-dom";
 import { EXTRAS, isExtra, type ExtraName, type ExtraProps } from "@/lib/extras";
 
-const load = {
+/** What a game module offers: the game, and optionally a way to get ready before it is opened. */
+interface GameModule {
+  default: ComponentType<ExtraProps>;
+  warm?(): void;
+}
+
+const load: Record<ExtraName, () => Promise<GameModule>> = {
   drums: () => import("@/games/drums"),
   surf: () => import("@/games/surf"),
   skate: () => import("@/games/skate"),
@@ -36,6 +42,9 @@ interface Open {
   origin: ExtraProps["origin"];
   reducedMotion: boolean;
 }
+
+/** Only the word being pointed at gets ready, so the others do not take the GPU from it. */
+const warm = (name: ExtraName) => void load[name]().then((m) => m.warm?.());
 
 /** The three words, and the stage they open. */
 export function Extras() {
@@ -139,6 +148,9 @@ export function Extras() {
             key={n}
             ref={(el) => void (words.current[n] = el)}
             type="button"
+            onPointerEnter={() => warm(n)}
+            onPointerDown={() => warm(n)}
+            onFocus={() => warm(n)}
             onClick={(e) => start(n, e.detail > 0)}
             data-role="word"
             className="cursor-pointer text-[min(40px,10.6vw)] leading-[1.15] font-medium tracking-[-0.035em] underline decoration-1 underline-offset-[7px] transition-[text-underline-offset] duration-200 hover:underline-offset-[3px] sm:text-[52px]"
