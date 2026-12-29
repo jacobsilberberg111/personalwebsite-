@@ -30,6 +30,7 @@ Then open http://localhost:3000. It opens on a skateboard, and pressing it opens
 | `components/intro` | the opening kickflip, and the replay when you click the logo |
 | `components/park` | the park beside the page. It is a still picture until you move |
 | `lib/motion.ts` | decides if things move. If your device has reduced motion on, a switch at the top turns it back on for that tab |
+| `components/Glide.tsx` | makes a mouse wheel roll the page instead of jumping it. Trackpads and touch are left alone |
 | `games/` | drums, surf and skate. Each loads only when you go near its word |
 
 `/#drums`, `/#surf` and `/#skate` open the games directly.

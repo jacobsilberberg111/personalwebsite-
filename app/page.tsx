@@ -1,4 +1,5 @@
 import { Extras } from "@/components/Extras";
+import { Glide } from "@/components/Glide";
 import { Intro } from "@/components/intro/Intro";
 import { Logo } from "@/components/Logo";
 import { ClaudeMark, Mark } from "@/components/marks";
@@ -30,6 +31,7 @@ export default function Page() {
   return (
     <>
       <Intro />
+      <Glide />
       <div data-page>
         <MotionBar />
         <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-10">
