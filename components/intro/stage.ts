@@ -13,7 +13,7 @@ const FAR = 12;
 /** One board on a clear canvas, drawn at any place on the page with the same lens. */
 export function createFlipStage(canvas: HTMLCanvasElement) {
   const gl = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  gl.toneMapping = THREE.NoToneMapping;
+  gl.debug.checkShaderErrors = false;
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = THREE.PCFShadowMap;
 
@@ -41,6 +41,8 @@ export function createFlipStage(canvas: HTMLCanvasElement) {
   let w = 0;
   let h = 0;
   return {
+    /** Shaders built off the main thread where the browser can. */
+    ready: gl.compileAsync(scene, cam).then(() => {}),
     draw(pose: BoardPose, place: Place, shadow: number) {
       const cw = canvas.clientWidth;
       const ch = canvas.clientHeight;

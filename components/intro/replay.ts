@@ -12,7 +12,7 @@ import { createFlipStage } from "./stage";
  * The logo pops off the page, kickflips close to you, and lands back in its slot.
  * `ready` runs once the first frame is drawn, which is when the still logo can hide.
  */
-export function replay(ready: () => void, still: boolean): Promise<void> {
+export async function replay(ready: () => void, still: boolean): Promise<void> {
   unlock();
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
@@ -20,6 +20,7 @@ export function replay(ready: () => void, still: boolean): Promise<void> {
   document.body.append(canvas);
   const stage = createFlipStage(canvas);
   const flip = kickflip({ power: 0.5, side: Math.random() - 0.5 });
+  await stage.ready;
 
   return new Promise<void>((done) => {
     let t = 0;

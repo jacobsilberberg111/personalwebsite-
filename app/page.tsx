@@ -12,7 +12,7 @@ const link = "underline decoration-1 underline-offset-4 transition-[text-underli
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} data-block={id} aria-labelledby={`${id}-title`} className="scroll-mt-8 pt-[72px] max-lg:scroll-mt-52 lg:pt-28">
+    <section id={id} data-block={id} aria-labelledby={`${id}-title`} className="scroll-mt-8 pt-[72px] lg:pt-28">
       <Rule />
       <h2 id={`${id}-title`} data-role="title" className="pt-4 font-mono text-[13px] text-dim">
         {title}
@@ -62,7 +62,7 @@ export default function Page() {
                     <>
                       <span data-role="row" className="w-[104px] shrink-0 text-[18px] font-medium tracking-[-0.01em]">
                         {w.name}
-                      </span>
+                      </span>{" "}
                       <span className="text-[16px] leading-[1.5] text-dim transition-colors duration-150 group-hover:text-black">{w.line}</span>
                       {w.href && (
                         <span

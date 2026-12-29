@@ -7,3 +7,6 @@ export interface Place {
 
 /** Metres across that frame. */
 export const ACROSS = 0.98;
+
+/** Fired on window when the intro hands over to the page. */
+export const INTRO_DONE = "intro:done";

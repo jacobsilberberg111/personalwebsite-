@@ -7,18 +7,19 @@ import { LIGHT, createKit, funbox, ledge, quarter, rail } from "./pieces";
 export type View = "side" | "strip";
 
 /**
- * Metres of park across the frame, camera angles, and where the board sits in it.
- * `az` swings round once the board is past the stairs, to look into the last quarter.
+ * `across` and `tall` are the metres of park that always fit in the frame, `far`
+ * the camera distance. Those stay fixed at every size, so the stills in /public
+ * line up with the live scene. `az` swings round once the board is past the
+ * stairs, to look into the last quarter.
  */
-const VIEWS = {
-  side: { across: 3.1, minTall: 0, az: [0.95, -0.8], el: 0.5, ahead: 0.25, lift: 0 },
-  strip: { across: 4, minTall: 1.7, az: [0.5, -0.5], el: 0.3, ahead: 0.5, lift: 0.34 },
+export const VIEWS = {
+  side: { across: 3.1, tall: 0, far: 14, az: [0.95, -0.8], el: 0.5, ahead: 0.25, lift: 0 },
+  strip: { across: 4, tall: 1.7, far: 6, az: [0.5, -0.5], el: 0.3, ahead: 0.5, lift: 0.34 },
 };
 const swing = track([
   { t: LINE_END - 2.3, v: 0, d: 0 },
   { t: LINE_END - 0.45, v: 1, d: 0 },
 ]);
-export const FOV = 18;
 
 /** The scroll park: furniture, light, board, and a camera that is also a pure function of time. */
 export function createStage() {
@@ -83,8 +84,9 @@ export function createStage() {
         z += p.z / n;
       }
       const v = VIEWS[view];
-      const tall = Math.max(v.across / aspect, v.minTall);
-      const dist = tall / 2 / Math.tan((FOV * Math.PI) / 360);
+      const dist = v.far;
+      cam.fov = (Math.atan(Math.max(v.across / aspect, v.tall) / 2 / dist) * 360) / Math.PI;
+      cam.updateProjectionMatrix();
       const turn = swing(t);
       const az = v.az[0] + (v.az[1] - v.az[0]) * turn;
       x += v.ahead * (1 - 2 * turn);

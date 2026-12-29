@@ -9,7 +9,7 @@ import { RIDE_Y } from "@/lib/board/dims";
 import { kickflip, standing, type Flick, type Flip } from "./flip";
 import { between, logoPlace } from "./fly";
 import type { FlipStage } from "./stage";
-import { ACROSS, type Place } from "./frame";
+import { ACROSS, INTRO_DONE, type Place } from "./frame";
 
 /** How long it waits for a swipe before it goes on its own. */
 const PATIENCE = 2.5;
@@ -46,6 +46,7 @@ export function Intro() {
     let from: Place | null = null;
     let sounded = 0;
     let skipped = false;
+    let drawn = "";
     /** The board leans back on its tail under your finger before the flick. */
     const press = { x: 0, v: 0, to: 0 };
     const twist = { x: 0, v: 0, to: 0 };
@@ -59,6 +60,7 @@ export function Intro() {
         sessionStorage.setItem("intro", "1");
       } catch {}
       delete html.dataset.intro;
+      dispatchEvent(new Event(INTRO_DONE));
       setOn(false);
     };
     const pop = (flick: Flick) => {
@@ -86,6 +88,7 @@ export function Intro() {
       last = now;
       if (!stage) return;
       const home = centre();
+      const busy = phase !== "wait" || drag || Math.abs(press.x) + Math.abs(press.v) + Math.abs(twist.x) + Math.abs(twist.v) > 1e-3;
 
       if (phase === "wait") {
         if (!drag) clock += dt;
@@ -142,6 +145,10 @@ export function Intro() {
         pose.spin = -u * 26;
       }
 
+      // Nothing moves until you touch it, so there is nothing to redraw.
+      const size = `${innerWidth},${innerHeight}`;
+      if (!busy && size === drawn) return;
+      drawn = size;
       stage.draw(pose, place, shadow);
       if (poster.current) poster.current.style.visibility = "hidden";
       if (paper.current) paper.current.style.opacity = String(1 - fade);
@@ -197,9 +204,12 @@ export function Intro() {
     addEventListener("focusin", focus);
 
     import("./stage")
-      .then(({ createFlipStage }) => {
+      .then(async ({ createFlipStage }) => {
         if (gone) return;
-        stage = createFlipStage(canvas.current!);
+        const s = createFlipStage(canvas.current!);
+        await s.ready;
+        if (gone) return s.dispose();
+        stage = s;
         last = performance.now();
         raf = requestAnimationFrame(frame);
       })
