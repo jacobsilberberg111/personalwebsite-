@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { Component, useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EXTRAS, isExtra, type ExtraName, type ExtraProps } from "@/lib/extras";
@@ -17,10 +16,13 @@ const load: Record<ExtraName, () => Promise<GameModule>> = {
   skate: () => import("@/games/skate"),
 };
 
-const games: Record<ExtraName, ComponentType<ExtraProps>> = {
-  drums: dynamic(load.drums, { ssr: false }),
-  surf: dynamic(load.surf, { ssr: false }),
-  skate: dynamic(load.skate, { ssr: false }),
+/** Games that have arrived. Rendered directly, because React holds back the first showing of a lazy component by 300ms. */
+const arrived: Partial<Record<ExtraName, ComponentType<ExtraProps>>> = {};
+
+const get = async (name: ExtraName) => {
+  const m = await load[name]();
+  arrived[name] = m.default;
+  return m;
 };
 
 /** A game that breaks (no WebGL, say) closes itself and leaves the page alone. */
@@ -44,12 +46,13 @@ interface Open {
 }
 
 /** Only the word being pointed at gets ready, so the others do not take the GPU from it. */
-const warm = (name: ExtraName) => void load[name]().then((m) => m.warm?.());
+const warm = (name: ExtraName) => void get(name).then((m) => m.warm?.(), () => {});
 
 /** The three words, and the stage they open. */
 export function Extras() {
   const [open, setOpen] = useState<Open | null>(null);
   const [exiting, setExiting] = useState(false);
+  const [, arrive] = useState(0);
   const words = useRef<Partial<Record<ExtraName, HTMLButtonElement | null>>>({});
   const stage = useRef<HTMLDivElement>(null);
 
@@ -103,7 +106,7 @@ export function Extras() {
       ([e]) => {
         if (!e.isIntersecting) return;
         io.disconnect();
-        const go = () => EXTRAS.forEach((n) => void load[n]());
+        const go = () => EXTRAS.forEach((n) => void get(n).catch(() => {}));
         if ("requestIdleCallback" in window) requestIdleCallback(go);
         else setTimeout(go, 200);
       },
@@ -132,14 +135,28 @@ export function Extras() {
     };
   }, [open]);
 
+  // Clicked before its code got here.
+  const waiting = open && !arrived[open.name] ? open.name : null;
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    get(waiting).then(
+      () => live && arrive((n) => n + 1),
+      () => live && finish(),
+    );
+    return () => {
+      live = false;
+    };
+  }, [waiting, finish]);
+
   // If a game never says it is done, give the page back anyway.
   useEffect(() => {
     if (!exiting) return;
-    const id = setTimeout(finish, 8000);
+    const id = setTimeout(finish, waiting ? 0 : 8000);
     return () => clearTimeout(id);
-  }, [exiting, finish]);
+  }, [exiting, waiting, finish]);
 
-  const Game = open && games[open.name];
+  const Game = open && arrived[open.name];
   return (
     <>
       <div className="mt-6 flex flex-wrap gap-x-[min(32px,6vw)] gap-y-2">
@@ -160,7 +177,6 @@ export function Extras() {
         ))}
       </div>
       {open &&
-        Game &&
         createPortal(
           <div
             ref={stage}
@@ -172,7 +188,7 @@ export function Extras() {
             className="fixed inset-0 z-50 touch-none overscroll-contain outline-none select-none"
           >
             <Guard key={open.name} onBreak={finish}>
-              <Game exiting={exiting} onExited={finish} reducedMotion={open.reducedMotion} origin={open.origin} />
+              {Game && <Game exiting={exiting} onExited={finish} reducedMotion={open.reducedMotion} origin={open.origin} />}
             </Guard>
             <button
               type="button"

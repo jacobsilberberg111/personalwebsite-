@@ -1,0 +1,6 @@
+Drum samples: Virtuosity Drums, by Versilian Studios and Virtuosity Musical Instruments,
+played by Austin McMahon.
+Public domain (CC0 1.0). https://github.com/sfzinstruments/virtuosity_drums
+
+Changes: close, overhead and room microphones mixed to mono, equalised, trimmed,
+faded and level matched. The kick, snare and low tom are tuned down slightly.
