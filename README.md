@@ -37,7 +37,7 @@ Then open http://localhost:3000. The intro plays once per browser session. To se
 
 ## Deploy
 
-Import the repo on Vercel. There is nothing to configure and there are no environment variables. Then add `jacobsilberberg.cv` under Settings, Domains, and copy the DNS records it shows you to wherever you bought the domain.
+Any host that runs Node works. `npm run build`, then `npm start`, which listens on `PORT`. There is nothing to configure and there are no environment variables. For the real address, add `jacobsilberberg.cv` as a custom domain on the host and copy the DNS records it shows you to wherever you bought the domain.
 
 ## Credits
 
