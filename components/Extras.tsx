@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { Component, useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { EXTRAS, isExtra, type ExtraName, type ExtraProps } from "@/lib/extras";
 
@@ -17,8 +17,22 @@ const games: Record<ExtraName, ComponentType<ExtraProps>> = {
   skate: dynamic(load.skate, { ssr: false }),
 };
 
+/** A game that breaks (no WebGL, say) closes itself and leaves the page alone. */
+class Guard extends Component<{ onBreak(): void; children: ReactNode }, { broken: boolean }> {
+  state = { broken: false };
+  static getDerivedStateFromError = () => ({ broken: true });
+  componentDidCatch() {
+    this.props.onBreak();
+  }
+  render() {
+    return this.state.broken ? null : this.props.children;
+  }
+}
+
 interface Open {
   name: ExtraName;
+  /** Opened by mouse or finger, so no focus ring when it closes. */
+  byHand: boolean;
   origin: ExtraProps["origin"];
   reducedMotion: boolean;
 }
@@ -30,11 +44,12 @@ export function Extras() {
   const words = useRef<Partial<Record<ExtraName, HTMLButtonElement | null>>>({});
   const stage = useRef<HTMLDivElement>(null);
 
-  const start = useCallback((name: ExtraName) => {
+  const start = useCallback((name: ExtraName, byHand: boolean) => {
     const r = words.current[name]?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 2, 0, 0);
     setExiting(false);
     setOpen({
       name,
+      byHand,
       origin: { x: r.x, y: r.y, w: r.width, h: r.height },
       reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
@@ -45,7 +60,18 @@ export function Extras() {
     html.removeAttribute("data-matter");
     html.removeAttribute("data-extra");
     setOpen((o) => {
-      if (o) requestAnimationFrame(() => words.current[o.name]?.focus({ preventScroll: true }));
+      if (o)
+        requestAnimationFrame(() => {
+          const word = words.current[o.name];
+          if (!word) return;
+          if (o.byHand) {
+            word.dataset.quiet = "";
+            const loud = () => delete word.dataset.quiet;
+            addEventListener("keydown", loud, { once: true });
+            word.addEventListener("blur", loud, { once: true });
+          }
+          word.focus({ preventScroll: true });
+        });
       return null;
     });
     if (isExtra(location.hash.slice(1))) history.replaceState(null, "", location.pathname);
@@ -56,7 +82,7 @@ export function Extras() {
     const name = location.hash.slice(1);
     if (!isExtra(name)) return;
     words.current[name]?.scrollIntoView({ block: "center", behavior: "instant" });
-    const id = setTimeout(() => start(name), 60);
+    const id = setTimeout(() => start(name, false), 60);
     return () => clearTimeout(id);
   }, [start]);
 
@@ -100,7 +126,7 @@ export function Extras() {
   // If a game never says it is done, give the page back anyway.
   useEffect(() => {
     if (!exiting) return;
-    const id = setTimeout(finish, 4000);
+    const id = setTimeout(finish, 8000);
     return () => clearTimeout(id);
   }, [exiting, finish]);
 
@@ -113,7 +139,7 @@ export function Extras() {
             key={n}
             ref={(el) => void (words.current[n] = el)}
             type="button"
-            onClick={() => start(n)}
+            onClick={(e) => start(n, e.detail > 0)}
             data-role="word"
             className="cursor-pointer text-[40px] leading-[1.15] font-medium tracking-[-0.035em] underline decoration-1 underline-offset-[7px] transition-[text-underline-offset] duration-200 hover:underline-offset-[3px] sm:text-[52px]"
           >
@@ -133,13 +159,15 @@ export function Extras() {
             data-stage
             className="fixed inset-0 z-50 touch-none overscroll-contain outline-none select-none"
           >
-            <Game exiting={exiting} onExited={finish} reducedMotion={open.reducedMotion} origin={open.origin} />
+            <Guard key={open.name} onBreak={finish}>
+              <Game exiting={exiting} onExited={finish} reducedMotion={open.reducedMotion} origin={open.origin} />
+            </Guard>
             <button
               type="button"
               onClick={() => setExiting(true)}
               className="absolute top-[max(16px,env(safe-area-inset-top))] right-5 z-10 cursor-pointer bg-white px-3 py-2 font-mono text-[12px] text-black outline-offset-2 sm:right-8"
             >
-              close <span className="text-dim">esc</span>
+              close<span className="text-dim pointer-coarse:hidden"> esc</span>
             </button>
           </div>,
           document.body,

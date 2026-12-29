@@ -51,6 +51,10 @@ body {
   outline-offset: 4px;
 }
 
+[data-quiet]:focus-visible {
+  outline: none;
+}
+
 /* A game is drawing the page's words itself, so the real ones step aside. */
 [data-matter="out"] [data-page] {
   visibility: hidden;
